@@ -17,6 +17,7 @@ class Chunk:
     page: int  # nomor halaman (1-based); 1 untuk file teks
     chunk_index: int
     metadata: dict = field(default_factory=dict)
+    doc_header: str = ""  # awal halaman pertama (judul + penulis) -> agar LLM tahu chunk ini dari paper apa
 
     @property
     def id(self) -> str:
@@ -107,13 +108,23 @@ def is_reference_chunk(text: str, min_hits: int = 3, min_density: float = 4.0) -
     return hits >= min_hits and hits / words * 100 >= min_density
 
 
+def doc_header(first_page_text: str, max_chars: int = 160) -> str:
+    """Ambil awal halaman pertama (biasanya judul + nama penulis), buang cap arXiv, rapikan spasi.
+    Sengaja tidak mem-parsing judul secara presisi: format tiap paper berbeda, dan LLM cukup paham teks mentah ini."""
+    lines = [ln.strip() for ln in first_page_text.splitlines() if ln.strip() and "arxiv:" not in ln.lower()]
+    text = re.sub(r"\s+", " ", " ".join(lines)).strip()
+    return text[:max_chars].rsplit(" ", 1)[0] + "…" if len(text) > max_chars else text
+
+
 def chunk_file(path: Path, chunk_size: int = 900, overlap: int = 150, skip_references: bool = True) -> list[Chunk]:
     chunks: list[Chunk] = []
-    for page_no, text in load_pages(path):
+    pages = load_pages(path)
+    header = doc_header(pages[0][1]) if pages else ""
+    for page_no, text in pages:
         for i, piece in enumerate(split_text(text, chunk_size, overlap)):
             if skip_references and is_reference_chunk(piece):
                 continue
-            chunks.append(Chunk(text=piece, source=path.name, page=page_no, chunk_index=i))
+            chunks.append(Chunk(text=piece, source=path.name, page=page_no, chunk_index=i, doc_header=header))
     return chunks
 
 

@@ -55,29 +55,61 @@ def format_history(history: list[dict] | None, max_turns: int = 3) -> str:
     return "RIWAYAT PERCAKAPAN:\n" + "\n".join(lines) + "\n\n"
 
 
+def _label(h: SearchHit) -> str:
+    """Label konteks. Judul/penulis dokumen ikut ditampilkan agar LLM bisa mengaitkan chunk dengan paper yang
+    ditanyakan (mis. "Lewis et al."), karena isi chunk paper itu sendiri jarang menyebut nama penulisnya."""
+    doc = f"; dokumen: {h.doc_header}" if getattr(h, "doc_header", "") else ""
+    return f"(sumber: {h.source}, hal. {h.page}{doc})"
+
+
 def build_prompt(question: str, hits: list[SearchHit], history: list[dict] | None = None) -> str:
-    ctx = "\n\n".join(f"[{i}] (sumber: {h.source}, hal. {h.page})\n{h.text}" for i, h in enumerate(hits, 1))
+    ctx = "\n\n".join(f"[{i}] {_label(h)}\n{h.text}" for i, h in enumerate(hits, 1))
     return f"{format_history(history)}KONTEKS:\n{ctx}\n\nPERTANYAAN: {question}\n\nJAWABAN:"
 
 
 class RAGPipeline:
     def __init__(self, embedder: Embedder, store: VectorStore, llm: LLM, top_k: int = 5, min_score: float = 0.0,
-                 reranker=None, rerank_candidates: int = 20):
+                 reranker=None, rerank_candidates: int = 20, retrieval_mode: str = "dense", bm25=None):
         self.embedder = embedder
         self.store = store
         self.llm = llm
         self.top_k = top_k
         self.min_score = min_score
         self.reranker = reranker
-        self.rerank_candidates = rerank_candidates
+        self.rerank_candidates = rerank_candidates  # jumlah kandidat per tahap saat re-ranker/hybrid aktif
+        if retrieval_mode not in ("dense", "hybrid"):
+            raise ValueError(f"RETRIEVAL_MODE harus 'dense' atau 'hybrid', bukan {retrieval_mode!r}")
+        self.retrieval_mode = retrieval_mode
+        self.bm25 = bm25
+        if retrieval_mode == "hybrid" and self.bm25 is None:
+            self.refresh_bm25()
+
+    def refresh_bm25(self) -> None:
+        """Bangun ulang indeks BM25 dari isi vector DB (dipanggil saat start dan setelah ingest)."""
+        from app.bm25 import BM25Index
+
+        self.bm25 = BM25Index().build(self.store.iter_chunks())
 
     def retrieve(self, question: str, top_k: int | None = None, source: str | None = None) -> list[SearchHit]:
-        """Tahap 1: embedding mengambil kandidat. Tahap 2 (opsional): re-ranker mengurutkan ulang."""
+        """Tahap 1: kandidat dari embedding (+ BM25 jika hybrid, digabung RRF).
+        Tahap 2 (opsional): re-ranker mengurutkan ulang. Hasil: top_k chunk."""
+        from app.bm25 import rrf_fuse
+
         k = top_k or self.top_k
-        n_candidates = max(self.rerank_candidates, k) if self.reranker else k
+        hybrid = self.retrieval_mode == "hybrid"
+        n_candidates = max(self.rerank_candidates, k) if (self.reranker or hybrid) else k
+
         vec = self.embedder.embed_query(question)
-        hits = self.store.search(vec, top_k=n_candidates, source=source)
-        hits = [h for h in hits if h.score >= self.min_score]  # guardrail tetap pakai skor embedding
+        dense = self.store.search(vec, top_k=n_candidates, source=source)
+        # Guardrail memakai skor embedding: kalau tidak ada chunk yang cukup mirip, anggap di luar topik.
+        # (BM25 tidak dipakai untuk memutuskan ini, karena kata umum bisa cocok di dokumen yang tidak relevan.)
+        dense = [h for h in dense if h.score >= self.min_score]
+        if not dense:
+            return []
+        hits = dense
+        if hybrid and self.bm25 is not None:
+            keyword = self.bm25.search(question, top_k=n_candidates, source=source)
+            hits = rrf_fuse([dense, keyword], limit=n_candidates)
         if self.reranker and hits:
             hits = self.reranker.rerank(question, hits)
         return hits[:k]

@@ -1,5 +1,17 @@
-﻿timestamp,note,n_questions,k,embedding_model,chunk_size,chunk_overlap,reranker,rerank_candidates,llm_model,judge_model,hit@k,mrr,faithfulness,correctness,judged,avg_retrieval_ms
-2026-12-16 13:01,baseline,10,5,intfloat/multilingual-e5-small,900,150,off,,gemini-3.5-flash-lite,gemini-3.5-flash-lite,0.900,0.658,5,4.200,10/10,51
-2026-12-16 13:02,baseline-ulang (rerank belum aktif),10,5,intfloat/multilingual-e5-small,900,150,off,,gemini-3.5-flash-lite,gemini-3.5-flash-lite,0.900,0.658,5,4.400,10/10,38
-2026-12-17 12:33,baseline-v2 (page-level),10,5,intfloat/multilingual-e5-small,900,150,off,,gemini-3.5-flash-lite,gemini-3.5-flash-lite,0.700,0.428,5,4.400,10/10,37
-2026-12-17 12:36,rerank-20 (page-level),10,5,intfloat/multilingual-e5-small,900,150,cross-encoder/mmarco-mMiniLMv2-L12-H384-v1,20,gemini-3.5-flash-lite,gemini-3.5-flash-lite,0.800,0.492,5,4.600,10/10,4875
+﻿timestamp,note,n_questions,k,embedding_model,chunk_size,chunk_overlap,reranker,rerank_candidates,llm_model,judge_model,hit@k,mrr,faithfulness,correctness,judged,avg_retrieval_ms,retrieval,match_level
+2026-12-16 13:01,baseline,10,5,intfloat/multilingual-e5-small,900,150,off,,gemini-3.5-flash-lite,gemini-3.5-flash-lite,0.900,0.658,5,4.200,10/10,51,dense,file
+2026-12-16 13:02,baseline-ulang (rerank belum aktif),10,5,intfloat/multilingual-e5-small,900,150,off,,gemini-3.5-flash-lite,gemini-3.5-flash-lite,0.900,0.658,5,4.400,10/10,38,dense,file
+2026-12-17 12:33,baseline-v2 (page-level),10,5,intfloat/multilingual-e5-small,900,150,off,,gemini-3.5-flash-lite,gemini-3.5-flash-lite,0.700,0.428,5,4.400,10/10,37,dense,page
+2026-12-17 12:36,rerank-20 (page-level),10,5,intfloat/multilingual-e5-small,900,150,cross-encoder/mmarco-mMiniLMv2-L12-H384-v1,20,gemini-3.5-flash-lite,gemini-3.5-flash-lite,0.800,0.492,5,4.600,10/10,4875,dense,page
+2026-12-17 18:58,hybrid,10,5,intfloat/multilingual-e5-small,900,150,off,,gemini-3.5-flash-lite,gemini-3.5-flash-lite,0.800,0.600,5,3.700,10/10,37,hybrid,page
+2026-12-17 19:05,hybrid + rerank-20,10,5,intfloat/multilingual-e5-small,900,150,cross-encoder/mmarco-mMiniLMv2-L12-H384-v1,20,gemini-3.5-flash-lite,gemini-3.5-flash-lite,0.900,0.500,5,4.200,10/10,2859,hybrid,page
+2026-12-17 20:19,chunk: dense [duplikat Lewis],10,5,intfloat/multilingual-e5-small,900,150,off,,,,0.600,0.383,,,,36,dense,chunk
+2026-12-17 20:19,chunk: hybrid [duplikat Lewis],10,5,intfloat/multilingual-e5-small,900,150,off,,,,0.700,0.473,,,,28,hybrid,chunk
+2026-12-17 20:20,chunk: dense+rerank [duplikat Lewis],10,5,intfloat/multilingual-e5-small,900,150,cross-encoder/mmarco-mMiniLMv2-L12-H384-v1,20,,,0.800,0.478,,,,2888,dense,chunk
+2026-12-17 20:21,chunk: hybrid+rerank [duplikat Lewis],10,5,intfloat/multilingual-e5-small,900,150,cross-encoder/mmarco-mMiniLMv2-L12-H384-v1,20,,,0.700,0.428,,,,2766,hybrid,chunk
+2026-12-17 20:24,chunk: hybrid + doc header (judge) [duplikat Lewis],10,5,intfloat/multilingual-e5-small,900,150,off,,gemini-3.5-flash-lite,gemini-3.5-flash-lite,0.700,0.473,4.600,3.700,10/10,38,hybrid,chunk
+2026-12-17 20:54,chunk: dense,10,5,intfloat/multilingual-e5-small,900,150,off,,,,0.700,0.503,,,,60,dense,chunk
+2026-12-17 20:55,chunk: hybrid,10,5,intfloat/multilingual-e5-small,900,150,off,,,,0.700,0.500,,,,52,hybrid,chunk
+2026-12-17 20:56,chunk: dense+rerank,10,5,intfloat/multilingual-e5-small,900,150,cross-encoder/mmarco-mMiniLMv2-L12-H384-v1,20,,,0.800,0.492,,,,2940,dense,chunk
+2026-12-17 20:56,chunk: hybrid+rerank,10,5,intfloat/multilingual-e5-small,900,150,cross-encoder/mmarco-mMiniLMv2-L12-H384-v1,20,,,0.800,0.492,,,,3017,hybrid,chunk
+2026-12-17 20:59,chunk: hybrid + doc header (judge),10,5,intfloat/multilingual-e5-small,900,150,off,,gemini-3.5-flash-lite,gemini-3.5-flash-lite,0.700,0.500,5,3.800,10/10,37,hybrid,chunk

@@ -16,23 +16,22 @@ Research papers are long, and many papers repeat or reinterpret each other's res
 
 ```mermaid
 flowchart LR
-    A[PDF / TXT / MD] --> B[Parse & clean<br/>pypdf]
-    B --> C[Recursive chunking<br/>900 chars, 150 overlap]
+    A[PDF / TXT / MD] --> B[Parse, clean,<br/>drop reference lists]
+    B --> C[Recursive chunking<br/>900 chars, 150 overlap<br/>+ paper title header]
     C --> D[Embeddings<br/>multilingual-e5-small]
     D --> E[(Qdrant<br/>vector DB)]
+    C --> K[(BM25 index<br/>in memory)]
     Q[User question] --> F[Query embedding]
+    Q --> S[Strip citations<br/>'Lewis et al. 2020']
     F --> E
-    E -->|top-20 candidates + score threshold| R[Cross-encoder re-ranker<br/>mMiniLMv2 multilingual]
-    R -->|top-5| G[Prompt builder<br/>context + history]
+    S --> K
+    E -->|dense top-20| M[RRF fusion<br/>optional]
+    K -->|keyword top-20| M
+    M --> R[Cross-encoder re-ranker<br/>optional]
+    R -->|top-5| G[Prompt builder<br/>context + titles + history]
     G --> H[Gemini LLM]
     H --> I[Answer + citations]
     I --> UI[Streamlit chat UI]
-    subgraph FastAPI
-      F
-      R
-      G
-      H
-    end
 ```
 
 **Key design decisions**
@@ -85,37 +84,40 @@ docker compose up --build
 
 ## Evaluation
 
-**Setup.** 10 hand-written questions about Lewis et al. (2020), the original RAG paper, inside a corpus of 21 RAG papers that frequently describe and cite it. Each question has a reference answer and the **page(s)** where the answer appears.
+**Setup.** 10 hand-written questions about Lewis et al. (2020), the original RAG paper, inside a corpus of 21 RAG papers that frequently describe and cite it. Each question has a reference answer, the page(s) where the answer appears, and an **evidence phrase** copied from the paper (e.g. `BART-large`, `21M documents`).
 
-- **Retrieval:** Hit@5 and MRR at **page level** (the retrieved chunk must come from the correct page, not just the correct file).
-- **Answers:** LLM-as-judge scores **faithfulness** (is every claim supported by the retrieved context?) and **correctness** (does it match the reference answer?), 1–5.
-- Every run is logged with its full config to `eval/history.csv`.
+- **Retrieval:** Hit@5 and MRR at **chunk level**: a retrieved chunk only counts if it is from the right file and page **and contains the evidence phrase**.
+- **Answers:** LLM-as-judge scores **faithfulness** (is every claim supported by the retrieved context? an honest "not found" counts as faithful) and **correctness** (does it match the reference answer?), 1–5.
+- Every run is logged with its full config to `eval/history.csv`, and per-question details are archived in `eval/runs/`.
 
 ```bash
-python -m eval.run_eval --k 5                                   # retrieval only (no API calls)
-python -m eval.run_eval --k 5 --judge --note "my-experiment"    # + answer quality
-python -m eval.run_eval --k 5 --judge --no-rerank               # disable the re-ranker
+python -m eval.run_eval --k 5 --retrieval dense --no-rerank --note "my-experiment"   # retrieval only, no API calls
+python -m eval.run_eval --k 5 --retrieval hybrid --judge --note "my-experiment"      # + answer quality
 ```
 
-### Results
+### Results (chunk level)
 
-Answer and judge model: `gemini-3.5-flash-lite` · embeddings: `multilingual-e5-small` · chunks: 900 chars / 150 overlap.
+Embeddings: `multilingual-e5-small` · chunks: 900 chars / 150 overlap · laptop CPU, no GPU.
 
-| Config | Hit@5 (page) | MRR (page) | Faithfulness | Correctness | Retrieval latency |
-|---|---|---|---|---|---|
-| Dense retrieval only | 0.70 | 0.43 | 5.0 | 4.4 | **37 ms** |
-| + cross-encoder re-ranker (20 → 5) | **0.80** | **0.49** | 5.0 | **4.6** | 4,875 ms |
+| Retrieval | Re-ranker | Hit@5 | MRR | Retrieval latency |
+|---|---|---|---|---|
+| Dense | – | 0.70 | 0.50 | 60 ms |
+| Hybrid (dense + BM25, RRF) | – | 0.70 | 0.50 | 52 ms |
+| Dense | cross-encoder, 20 → 5 | 0.80 | 0.49 | 2,940 ms |
+| Hybrid | cross-encoder, 20 → 5 | 0.80 | 0.49 | 3,017 ms |
+
+Answer quality (hybrid, no re-ranker, `gemini-3.5-flash-lite` as answerer and judge): **faithfulness 5.0 / 5, correctness 3.8 / 5**.
 
 ### Findings
 
-1. **File-level metrics were misleading.** Scoring only "was the right file retrieved?" gave Hit@5 = 0.90. Scoring at page level dropped it to 0.70: in several cases the right paper was retrieved but the chunk did not contain the answer, and the model correctly replied "not found".
-2. **The re-ranker helps, at a high cost.** It raised Hit@5 from 0.70 to 0.80 and MRR from 0.43 to 0.49, and fixed one question (document-encoder training, correctness 3 → 5). But retrieval became ~130× slower on a laptop CPU (37 ms → 4.9 s per query).
-3. **A re-ranker cannot recover what the first stage misses.** "Which generator did Lewis et al. use?" failed in both configs: the answer chunk (page 3, "BART-large") was not among the top-20 dense candidates, because papers that *cite* Lewis et al. match the phrase "Lewis et al." better than the original paper does. Exact-term matching (BM25 hybrid search) or query rewriting is the next fix.
-4. **Faithfulness stayed at 5.0.** When the right context was missing, the model said so instead of answering from memory.
-5. **Cleaning the data mattered.** Before the reference-list filter, bibliography chunks often filled the top-5; after adding it and the original paper, answers to the first three test questions went from 0/3 to 3/3 correct (asked one question per message).
-6. **Ambiguous questions fail in a multi-paper corpus.** "How is RAG evaluated?" matches every paper; naming the paper raised file-level Hit@5 from 0.80 to 0.90.
+1. **How you measure changes the conclusion.** The same system scored Hit@5 = 0.90 when only the *file* had to match, 0.70 when the *page* had to match, and the ranking of configs changed at the stricter *chunk* level. At page level, hybrid search looked clearly better (MRR 0.60 vs 0.43); at chunk level it is tied with dense: BM25 found the right page more often, but not the chunk that holds the answer.
+2. **The re-ranker recovers one question, at ~50× the latency.** It is the only config that finds the "document encoder" answer, but MRR does not improve and retrieval goes from ~60 ms to ~3 s on CPU. For this corpus it is not worth enabling by default.
+3. **All remaining errors are retrieval errors, not hallucinations.** Faithfulness is 5.0 on every question: when the answer chunk is missing, the model says so instead of answering from memory. The three failing questions (generator model, document-encoder training, evaluation tasks) fail because their answer chunk never reaches the top 5.
+4. **The differences between configs are within noise.** Every difference in the table above is one question out of ten, and repeated runs of the same config moved correctness by up to 0.2. A larger, multi-paper question set is needed before tuning further.
+5. **Data hygiene mattered more than any model.** Dropping reference-list chunks (together with adding the original paper) took the first test questions from 0/3 to 3/3 correct; a duplicated paper (left behind by a renamed file) silently skewed one round of results until the ingest step was made idempotent.
+6. **Citations in questions mislead keyword search.** "Lewis et al. (2020)" pulled BM25 towards papers *citing* Lewis et al.; stripping citations from the keyword query fixed that ranking, although, as finding 1 shows, the right page was still not always the right chunk.
 
-**Limitations.** Only 10 questions, all about one paper; the same model answers and judges (possible self-bias); repeated runs of the same config varied by about ±0.2 in correctness, so small differences are not significant.
+**Limitations.** Only 10 questions, all about one paper, so all numbers are indicative only. The same model answers and judges (possible self-bias). Citation stripping and the evidence phrases were designed while looking at this question set, so they should be validated on new questions.
 
 ## Tests
 ```bash
@@ -123,9 +125,10 @@ pytest -q
 ```
 
 ## Roadmap
-- [ ] Hybrid search (BM25 + dense) for exact terms (model names, author names)
+- [x] Hybrid search (BM25 + dense, RRF) with citation stripping
 - [x] Re-ranker (cross-encoder) after retrieval
-- [ ] Larger eval set (30+ questions across several papers)
+- [ ] Larger eval set (30+ questions across several papers) — the main bottleneck now
+- [ ] Contextual chunk headers for *embeddings* (title prepended before embedding, not only in the prompt)
 - [ ] Streaming responses
 - [ ] Table extraction from PDFs
 - [ ] Deploy to Cloud Run / HF Spaces

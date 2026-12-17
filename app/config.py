@@ -39,6 +39,9 @@ class Settings:
     reranker_model: str = field(default_factory=lambda: os.getenv("RERANKER_MODEL", ""))
     rerank_candidates: int = field(default_factory=lambda: int(os.getenv("RERANK_CANDIDATES", "20")))
 
+    # Mode retrieval: "dense" (embedding saja) atau "hybrid" (embedding + BM25, digabung dengan RRF)
+    retrieval_mode: str = field(default_factory=lambda: os.getenv("RETRIEVAL_MODE", "dense").lower())
+
     docs_dir: str = field(default_factory=lambda: os.getenv("DOCS_DIR", str(ROOT_DIR / "data" / "docs")))
 
 

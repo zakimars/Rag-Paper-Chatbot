@@ -51,7 +51,8 @@ def get_pipeline() -> RAGPipeline:
 
     return RAGPipeline(embedder, store, get_llm(), top_k=settings.top_k, min_score=settings.min_score,
                        reranker=get_reranker(settings.reranker_model),
-                       rerank_candidates=settings.rerank_candidates)
+                       rerank_candidates=settings.rerank_candidates,
+                       retrieval_mode=settings.retrieval_mode)
 
 
 class Turn(BaseModel):
@@ -68,7 +69,8 @@ class AskRequest(BaseModel):
 @app.get("/health")
 def health(rag: RAGPipeline = Depends(get_pipeline)) -> dict:
     return {"status": "ok", "chunks": rag.store.count(), "model": settings.llm_model,
-            "reranker": settings.reranker_model or None}
+            "reranker": settings.reranker_model or None, "retrieval_mode": rag.retrieval_mode,
+            "bm25_chunks": len(rag.bm25) if rag.bm25 is not None else None}
 
 
 @app.get("/sources")
@@ -100,4 +102,6 @@ async def ingest(files: list[UploadFile] = File(...), rag: RAGPipeline = Depends
                 shutil.copyfileobj(f.file, out)
             paths.append(dest)
         stats = ingest_paths(paths, rag.embedder, rag.store, settings.chunk_size, settings.chunk_overlap)
+    if rag.retrieval_mode == "hybrid":
+        rag.refresh_bm25()  # dokumen baru harus ikut masuk indeks BM25
     return stats
