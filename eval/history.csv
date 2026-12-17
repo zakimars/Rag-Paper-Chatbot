@@ -1,0 +1,5 @@
+﻿timestamp,note,n_questions,k,embedding_model,chunk_size,chunk_overlap,reranker,rerank_candidates,llm_model,judge_model,hit@k,mrr,faithfulness,correctness,judged,avg_retrieval_ms
+2026-12-16 13:01,baseline,10,5,intfloat/multilingual-e5-small,900,150,off,,gemini-3.5-flash-lite,gemini-3.5-flash-lite,0.900,0.658,5,4.200,10/10,51
+2026-12-16 13:02,baseline-ulang (rerank belum aktif),10,5,intfloat/multilingual-e5-small,900,150,off,,gemini-3.5-flash-lite,gemini-3.5-flash-lite,0.900,0.658,5,4.400,10/10,38
+2026-12-17 12:33,baseline-v2 (page-level),10,5,intfloat/multilingual-e5-small,900,150,off,,gemini-3.5-flash-lite,gemini-3.5-flash-lite,0.700,0.428,5,4.400,10/10,37
+2026-12-17 12:36,rerank-20 (page-level),10,5,intfloat/multilingual-e5-small,900,150,cross-encoder/mmarco-mMiniLMv2-L12-H384-v1,20,gemini-3.5-flash-lite,gemini-3.5-flash-lite,0.800,0.492,5,4.600,10/10,4875

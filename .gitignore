@@ -1,0 +1,11 @@
+.env
+__pycache__/
+*.pyc
+.venv/
+qdrant_data/
+data/docs/*
+!data/docs/.gitkeep
+eval/results.csv
+.pytest_cache/
+eval/results_*.csv
+eval/history_*.csv
