@@ -15,3 +15,8 @@
 2026-12-17 20:56,chunk: dense+rerank,10,5,intfloat/multilingual-e5-small,900,150,cross-encoder/mmarco-mMiniLMv2-L12-H384-v1,20,,,0.800,0.492,,,,2940,dense,chunk
 2026-12-17 20:56,chunk: hybrid+rerank,10,5,intfloat/multilingual-e5-small,900,150,cross-encoder/mmarco-mMiniLMv2-L12-H384-v1,20,,,0.800,0.492,,,,3017,hybrid,chunk
 2026-12-17 20:59,chunk: hybrid + doc header (judge),10,5,intfloat/multilingual-e5-small,900,150,off,,gemini-3.5-flash-lite,gemini-3.5-flash-lite,0.700,0.500,5,3.800,10/10,37,hybrid,chunk
+2026-12-17 21:34,30q: dense,30,5,intfloat/multilingual-e5-small,900,150,off,,,,0.600,0.380,,,,29,dense,chunk
+2026-12-17 21:34,30q: hybrid,30,5,intfloat/multilingual-e5-small,900,150,off,,,,0.533,0.358,,,,28,hybrid,chunk
+2026-12-17 21:36,30q: dense+rerank,30,5,intfloat/multilingual-e5-small,900,150,cross-encoder/mmarco-mMiniLMv2-L12-H384-v1,20,,,0.767,0.515,,,,2881,dense,chunk
+2026-12-17 21:38,30q: hybrid+rerank,30,5,intfloat/multilingual-e5-small,900,150,cross-encoder/mmarco-mMiniLMv2-L12-H384-v1,20,,,0.767,0.515,,,,3823,hybrid,chunk
+2026-12-17 21:46,30q: hybrid (judge),30,5,intfloat/multilingual-e5-small,900,150,off,,gemini-3.5-flash-lite,gemini-3.5-flash-lite,0.533,0.358,5,4.333,30/30,34,hybrid,chunk

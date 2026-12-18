@@ -6,9 +6,18 @@ import streamlit as st
 
 API_URL = os.getenv("API_URL", "http://127.0.0.1:8000")
 
-st.set_page_config(page_title="RAG Chatbot", page_icon="📚", layout="wide")
-st.title("📚 Chatbot Dokumen")
-st.caption("Jawaban hanya diambil dari dokumen yang di-upload, lengkap dengan sumber & halamannya.")
+st.set_page_config(page_title="Research Paper Chatbot", page_icon="📚", layout="wide")
+st.title("📚 Research Paper Chatbot")
+st.caption("Tanya apa saja tentang 21 paper riset AI. Jawaban hanya diambil dari isi paper, "
+           "lengkap dengan nama paper dan halamannya. Kalau tidak ada di paper, chatbot akan bilang tidak tahu.")
+
+# Contoh pertanyaan untuk dicoba (juga dipakai saat merekam demo)
+EXAMPLES = [
+    "Apa perbedaan RAG-Sequence dan RAG-Token?",
+    "Berapa jumlah dokumen Wikipedia yang dipakai sebagai knowledge source?",
+    "What dataset is used for the fact verification task?",
+    "Siapa presiden Indonesia saat ini?",
+]
 
 with st.sidebar:
     st.header("Dokumen")
@@ -50,7 +59,17 @@ for m in st.session_state.messages:
         st.markdown(m["content"])
         render_sources(m.get("sources", []))
 
-if q := st.chat_input("Tanyakan sesuatu tentang dokumen..."):
+if not st.session_state.messages and "pending" not in st.session_state:
+    st.markdown("**Coba tanyakan:**")
+    cols = st.columns(len(EXAMPLES))
+    for col, example in zip(cols, EXAMPLES):
+        if col.button(example, use_container_width=True):
+            st.session_state.pending = example
+            st.rerun()
+
+typed = st.chat_input("Tanyakan sesuatu tentang paper...")
+q = typed or st.session_state.pop("pending", None)
+if q:
     st.session_state.messages.append({"role": "user", "content": q})
     with st.chat_message("user"):
         st.markdown(q)
