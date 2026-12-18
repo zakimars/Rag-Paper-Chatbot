@@ -29,8 +29,12 @@ with st.sidebar:
         st.error(f"API tidak bisa dihubungi: {e}")
         st.stop()
 
+    demo_mode = health.get("demo_mode", False)
+    max_questions = health.get("max_questions_per_session", 0)
     selected = st.selectbox("Cari di", ["Semua dokumen", *sources])
-    uploads = st.file_uploader("Tambah dokumen (PDF/TXT/MD)", type=["pdf", "txt", "md"], accept_multiple_files=True)
+    # Di mode demo publik, pengunjung tidak boleh menambah dokumen
+    uploads = None if demo_mode else st.file_uploader(
+        "Tambah dokumen (PDF/TXT/MD)", type=["pdf", "txt", "md"], accept_multiple_files=True)
     if uploads and st.button("Ingest"):
         with st.spinner("Memproses dokumen..."):
             files = [("files", (u.name, u.getvalue())) for u in uploads]
@@ -43,6 +47,10 @@ with st.sidebar:
 
 if "messages" not in st.session_state:
     st.session_state.messages = []
+if "asked" not in st.session_state:
+    st.session_state.asked = 0  # tidak ikut di-reset oleh "Hapus percakapan"
+
+limit_reached = bool(max_questions) and st.session_state.asked >= max_questions
 
 
 def render_sources(srcs: list[dict]) -> None:
@@ -59,7 +67,7 @@ for m in st.session_state.messages:
         st.markdown(m["content"])
         render_sources(m.get("sources", []))
 
-if not st.session_state.messages and "pending" not in st.session_state:
+if not st.session_state.messages and "pending" not in st.session_state and not limit_reached:
     st.markdown("**Coba tanyakan:**")
     cols = st.columns(len(EXAMPLES))
     for col, example in zip(cols, EXAMPLES):
@@ -67,9 +75,13 @@ if not st.session_state.messages and "pending" not in st.session_state:
             st.session_state.pending = example
             st.rerun()
 
-typed = st.chat_input("Tanyakan sesuatu tentang paper...")
+if limit_reached:
+    st.info(f"Demo ini dibatasi {max_questions} pertanyaan per pengunjung untuk menghemat kuota API. "
+            "Kode lengkapnya ada di GitHub dan bisa dijalankan sendiri.")
+typed = st.chat_input("Tanyakan sesuatu tentang paper...", disabled=limit_reached)
 q = typed or st.session_state.pop("pending", None)
-if q:
+if q and not limit_reached:
+    st.session_state.asked += 1
     st.session_state.messages.append({"role": "user", "content": q})
     with st.chat_message("user"):
         st.markdown(q)
@@ -87,5 +99,10 @@ if q:
             st.session_state.messages.append(
                 {"role": "assistant", "content": data["answer"], "sources": data["sources"]}
             )
+            if max_questions and st.session_state.asked >= max_questions:
+                st.rerun()  # langsung tampilkan info batas dan kunci kotak input
         else:
-            st.error(r.text)
+            try:
+                st.error(r.json().get("detail", r.text))
+            except ValueError:
+                st.error(r.text)

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+from datetime import date
 import shutil
 import tempfile
 from contextlib import asynccontextmanager
@@ -66,10 +67,27 @@ class AskRequest(BaseModel):
     source: str | None = Field(default=None, description="Batasi pencarian ke satu file (opsional)")
 
 
+# Penghitung pemakaian harian untuk mode demo (in-memory: reset saat server restart, cukup untuk demo publik)
+_usage: dict[str, int] = {}
+
+
+def _check_daily_limit() -> None:
+    if not settings.demo_mode or settings.demo_daily_limit <= 0:
+        return
+    today = date.today().isoformat()
+    for d in [d for d in _usage if d != today]:
+        del _usage[d]
+    if _usage.get(today, 0) >= settings.demo_daily_limit:
+        raise HTTPException(429, "Batas pertanyaan harian untuk demo ini sudah tercapai. Silakan coba lagi besok.")
+    _usage[today] = _usage.get(today, 0) + 1
+
+
 @app.get("/health")
 def health(rag: RAGPipeline = Depends(get_pipeline)) -> dict:
     return {"status": "ok", "chunks": rag.store.count(), "model": settings.llm_model,
             "reranker": settings.reranker_model or None, "retrieval_mode": rag.retrieval_mode,
+            "demo_mode": settings.demo_mode,
+            "max_questions_per_session": settings.demo_max_questions if settings.demo_mode else 0,
             "bm25_chunks": len(rag.bm25) if rag.bm25 is not None else None}
 
 
@@ -80,6 +98,7 @@ def sources(rag: RAGPipeline = Depends(get_pipeline)) -> dict:
 
 @app.post("/ask")
 def ask(req: AskRequest, rag: RAGPipeline = Depends(get_pipeline)) -> dict:
+    _check_daily_limit()
     try:
         res = rag.ask(req.question, [t.model_dump() for t in req.history], source=req.source)
     except Exception as e:  # noqa: BLE001
@@ -91,6 +110,8 @@ def ask(req: AskRequest, rag: RAGPipeline = Depends(get_pipeline)) -> dict:
 
 @app.post("/ingest")
 async def ingest(files: list[UploadFile] = File(...), rag: RAGPipeline = Depends(get_pipeline)) -> dict:
+    if settings.demo_mode:
+        raise HTTPException(403, "Upload dokumen dinonaktifkan di mode demo.")
     with tempfile.TemporaryDirectory() as tmp:
         paths = []
         for f in files:

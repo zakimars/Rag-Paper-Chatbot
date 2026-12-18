@@ -1,0 +1,3 @@
+# Script shell harus selalu LF supaya bisa jalan di Linux (Hugging Face Space)
+*.sh text eol=lf
+Dockerfile text eol=lf

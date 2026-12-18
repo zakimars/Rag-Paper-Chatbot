@@ -4,8 +4,6 @@
 
 ![Demo: the chatbot answers a question and shows the paper and page it used](docs/demo.gif)
 
-**Live demo:** _coming soon_ <!-- TODO: add the Hugging Face Spaces link -->
-
 ## What it does
 
 - You ask a question, in **English or Indonesian**.
@@ -191,6 +189,10 @@ cp .env.example .env
 docker compose up --build
 # UI: http://127.0.0.1:8501 · API: http://127.0.0.1:8000/docs · Qdrant: http://localhost:6333/dashboard
 ```
+
+#### Deploy a public demo (Hugging Face Spaces)
+
+The folder `hf_space/` holds the two files for a Docker Space: copy `README.md` and `Dockerfile` into a new Space and add `GEMINI_API_KEY` as a secret. At build time the Space clones this repository, downloads the 21 papers listed in `scripts/papers.txt` from arXiv and builds the index. Demo mode (`DEMO_MODE=1`) disables uploads and limits questions per visitor and per day, to protect the API quota.
 
 #### API
 

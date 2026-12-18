@@ -42,6 +42,11 @@ class Settings:
     # Mode retrieval: "dense" (embedding saja) atau "hybrid" (embedding + BM25, digabung dengan RRF)
     retrieval_mode: str = field(default_factory=lambda: os.getenv("RETRIEVAL_MODE", "dense").lower())
 
+    # Mode demo publik (mis. Hugging Face Spaces): upload dimatikan dan pemakaian dibatasi untuk melindungi kuota API
+    demo_mode: bool = field(default_factory=lambda: os.getenv("DEMO_MODE", "0").lower() in ("1", "true", "yes"))
+    demo_daily_limit: int = field(default_factory=lambda: int(os.getenv("DEMO_DAILY_LIMIT", "200")))
+    demo_max_questions: int = field(default_factory=lambda: int(os.getenv("DEMO_MAX_QUESTIONS", "10")))
+
     docs_dir: str = field(default_factory=lambda: os.getenv("DOCS_DIR", str(ROOT_DIR / "data" / "docs")))
 
 
